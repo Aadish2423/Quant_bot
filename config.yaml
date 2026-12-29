@@ -43,12 +43,13 @@ strategy_pool:
   # - macro
   # - ml
 
-# Scoring weights for meta-agent selection
+# Scoring weights for meta-agent selection.
+# Each metric is rescaled to 0-1 across the pool before weighting.
 scoring_weights:
   return: 0.4        # Weight for total return
   sharpe: 0.3        # Weight for Sharpe ratio
   win_rate: 0.2      # Weight for win rate
-  drawdown: 0.1      # Weight for max drawdown (subtracted)
+  drawdown: 0.1      # Weight for max drawdown (smaller drawdown scores higher)
 
 # Backtesting
 backtesting:

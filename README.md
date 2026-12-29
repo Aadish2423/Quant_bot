@@ -113,8 +113,9 @@ implements `StrategyAgent` — nothing else changes.
    fills it at the next bar's open (with costs), and marks equity to market.
 4. **Regime filtering** — each strategy only trades in regimes it's suited for
    (e.g. momentum avoids `BEARISH`).
-5. **Selection** — the meta-agent scores every strategy with the weights in
-   `config.yaml` and reports the winner plus a full performance breakdown.
+5. **Selection** — the meta-agent rescales each metric to 0–1 across the pool,
+   applies the weights in `config.yaml`, and reports the winner plus a full
+   performance breakdown. If no strategy beats the risk-free rate, it says so.
 
 ---
 

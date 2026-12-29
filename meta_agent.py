@@ -129,10 +129,11 @@ class MetaAgent:
 
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
+        self.warmup_bars = 200
         self.engine = BacktestEngine(
             BacktestConfig(
                 initial_capital=config["paper_capital"],
-                warmup_bars=200,
+                warmup_bars=self.warmup_bars,
             )
         )
         self.strategies = self._build_strategy_pool()
@@ -153,36 +154,75 @@ class MetaAgent:
             reports[name] = report
         return reports
 
-    def score_report(self, report: PerformanceReport) -> dict[str, float]:
+    def score_reports(self, reports: dict[str, PerformanceReport]) -> dict[str, dict[str, Any]]:
         """
-        Compute a composite score from a performance report.
-        Weights are defined in config.yaml under 'scoring_weights'.
+        Score every strategy relative to the others in the pool.
+
+        Each metric is rescaled to 0-1 across the pool (1 = best, 0 = worst)
+        before the config.yaml 'scoring_weights' are applied, so a weight means
+        what it says whatever the metric's natural size.  max_drawdown is
+        stored as a negative number, so for all four metrics higher is better.
+
+        Scores only rank strategies within one pool: 1.0 means "best here",
+        not "good".  'beats_risk_free' is the absolute check.
         """
         w = self.config.get("scoring_weights", {})
-        total_return = report.total_return
-        sharpe = report.sharpe_ratio
-        win_rate = report.win_rate
-        max_dd = report.max_drawdown
-
-        # Normalize metrics for scoring
-        score = (
-            w.get("return", 0.4) * total_return +
-            w.get("sharpe", 0.3) * sharpe +
-            w.get("win_rate", 0.2) * win_rate -
-            w.get("drawdown", 0.1) * max_dd
-        )
-        return {
-            "score": score,
-            "total_return": total_return,
-            "sharpe": sharpe,
-            "win_rate": win_rate,
-            "max_drawdown": max_dd,
+        weights = {
+            "total_return": w.get("return", 0.4),
+            "sharpe": w.get("sharpe", 0.3),
+            "win_rate": w.get("win_rate", 0.2),
+            "max_drawdown": w.get("drawdown", 0.1),
+        }
+        metrics = {
+            name: {
+                "total_return": r.total_return,
+                "sharpe": r.sharpe_ratio,
+                "win_rate": r.win_rate,
+                "max_drawdown": r.max_drawdown,
+            }
+            for name, r in reports.items()
         }
 
-    def select_best(self, reports: dict[str, PerformanceReport]) -> tuple[str, dict[str, float]]:
-        """Select the highest-scoring strategy and return its name + scores."""
-        scored = {name: self.score_report(r) for name, r in reports.items()}
-        best_name = max(scored, key=lambda k: scored[k]["score"])
+        scores = {name: 0.0 for name in reports}
+        for metric, weight in weights.items():
+            values = [m[metric] for m in metrics.values()]
+            low, span = min(values), max(values) - min(values)
+            for name, m in metrics.items():
+                # All strategies tied on this metric: same neutral value for each.
+                scaled = (m[metric] - low) / span if span > 0 else 0.5
+                scores[name] += weight * scaled
+
+        risk_free = self.config.get("backtesting", {}).get("risk_free_rate", 0.04)
+        result = {}
+        for name, r in reports.items():
+            annual_return = self._annual_return(r)
+            result[name] = {
+                "score": scores[name],
+                **metrics[name],
+                "annual_return": annual_return,
+                "beats_risk_free": annual_return > risk_free,
+            }
+        return result
+
+    def _annual_return(self, report: PerformanceReport) -> float:
+        """Yearly return over the bars actually traded (warmup excluded)."""
+        trading_days = self.config.get("backtesting", {}).get("trading_days", 252)
+        bars = len(report.equity_curve) - self.warmup_bars
+        if bars <= 0:
+            return 0.0
+        return (1 + report.total_return) ** (trading_days / bars) - 1
+
+    def select_best(self, reports: dict[str, PerformanceReport]) -> tuple[str, dict[str, Any]]:
+        """
+        Return the best strategy's name + scores.
+
+        Strategies that beat the risk-free rate are preferred.  If none does,
+        the top-ranked one is still returned for reporting, with
+        'beats_risk_free' False so callers can say it isn't worth trading.
+        """
+        scored = self.score_reports(reports)
+        candidates = [n for n in scored if scored[n]["beats_risk_free"]] or list(scored)
+        best_name = max(candidates, key=lambda n: scored[n]["score"])
         return best_name, scored[best_name]
 
 
@@ -221,7 +261,10 @@ def main() -> None:
     reports = meta.run_all(data=data, regime_map=regime_map)
     best_name, best_scores = meta.select_best(reports)
 
-    log.info(f"\n🏆 Selected Agent: {best_name}")
+    if best_scores["beats_risk_free"]:
+        log.info(f"\n🏆 Selected Agent: {best_name}")
+    else:
+        log.info(f"\n⚠️ No strategy beat the risk-free rate. Best of the pool: {best_name}")
     log.info(f"📊 Scores: {best_scores}")
 
     # Print full report for best strategy
