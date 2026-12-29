@@ -1,0 +1,61 @@
+# General trading parameters
+paper_capital: 100000.0          # Starting capital for each agent
+commission: 0.001                # Commission per trade (0.1%)
+slippage: 0.0005                 # Slippage per trade (0.05%)
+
+# Regime detection
+regime:
+  min_run_length: 5              # Minimum consecutive bars to consider a regime
+  lookback_window: 20            # Lookback for volatility calculation
+
+# Momentum strategy parameters
+momentum:
+  lookback: 20                   # Lookback period for momentum indicator
+  threshold: 0.02                # Momentum threshold to trigger signal
+
+# Mean reversion strategy parameters
+mean_reversion:
+  lookback: 20                   # Lookback for moving average
+  zscore_threshold: 2.0          # Z-score threshold for entry
+
+# Sentiment strategy parameters
+sentiment:
+  sentiment_threshold: 0.3       # Minimum sentiment score to act
+  sentiment_decay: 0.9           # Decay factor for sentiment
+
+# Macro strategy parameters
+macro:
+  interest_rate_sensitivity: 1.5 # Sensitivity to interest rate changes
+  inflation_threshold: 0.03      # Inflation threshold for regime shift
+
+# Machine Learning strategy parameters
+ml:
+  model_type: "RandomForest"     # Model type for ML strategy
+  n_estimators: 100              # Number of trees
+  max_depth: 5                   # Max depth of trees
+  feature_window: 10             # Window for feature creation
+
+# Strategy pool for meta-agent
+strategy_pool:
+  - momentum
+  - mean_reversion
+  # - sentiment
+  # - macro
+  # - ml
+
+# Scoring weights for meta-agent selection
+scoring_weights:
+  return: 0.4        # Weight for total return
+  sharpe: 0.3        # Weight for Sharpe ratio
+  win_rate: 0.2      # Weight for win rate
+  drawdown: 0.1      # Weight for max drawdown (subtracted)
+
+# Backtesting
+backtesting:
+  risk_free_rate: 0.04           # Annual risk-free rate for Sharpe calculation
+  trading_days: 252              # Trading days per year for annualization
+
+# Logging
+logging:
+  level: "INFO"
+  file: "logs/bot.log"

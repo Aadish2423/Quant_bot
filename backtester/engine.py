@@ -192,7 +192,14 @@ class BacktestEngine:
             data, dates[-1], len(dates) - 1, regime_map,
         )
         prices = self._get_prices(data, tickers, dates[-1])
-        equity_curve.append(portfolio.total_equity(prices))
+        # Force-closing happens on the final bar, so this reflects the same
+        # date as the last loop iteration — overwrite it rather than appending
+        # a phantom point, keeping equity_curve aligned 1:1 with `dates`.
+        final_equity = portfolio.total_equity(prices)
+        if equity_curve:
+            equity_curve[-1] = final_equity
+        else:
+            equity_curve.append(final_equity)
 
         # ── build analytics ───────────────────────────────────────────────
         trade_df      = logger.get_dataframe()
