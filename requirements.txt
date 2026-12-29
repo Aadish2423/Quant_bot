@@ -1,0 +1,17 @@
+# Dependency floors chosen for Python 3.13/3.14 wheel availability.
+# Using >= (not ==) so pip can resolve the latest compatible build;
+# the original hard pins (pandas==2.2.2 / numpy==2.0.0) have no 3.14 wheels.
+
+# Core scientific stack
+pandas>=2.2.3
+numpy>=2.1.0
+pyyaml>=6.0.1
+# Data fetching (yfinance is used in regeim_detection.py)
+yfinance>=0.2.43
+# Plotting / reporting (used by analytics and for visual checks)
+matplotlib>=3.9.2
+seaborn>=0.13.2
+# Optional explainability (SHAP) - can be installed when needed
+shap>=0.46.0
+# Optional progress bars / logging helpers
+tqdm>=4.66.3
